@@ -134,3 +134,18 @@ def test_api_error_raises(tool):
         )
         with pytest.raises(Exception):
             tool.run(FIASignalsToolInputSchema(tool="market_regime"))
+
+
+def test_non_json_response_has_actionable_error(tool):
+    response = MagicMock(
+        status_code=200,
+        headers={"content-type": "text/html; charset=utf-8"},
+        json=MagicMock(side_effect=ValueError("Expecting value")),
+    )
+
+    with patch("tool.fia_signals.requests.get", return_value=response):
+        with pytest.raises(
+            ValueError,
+            match=r"invalid JSON response \(status=200, content_type=text/html; charset=utf-8\)",
+        ):
+            tool.run(FIASignalsToolInputSchema(tool="market_regime"))
