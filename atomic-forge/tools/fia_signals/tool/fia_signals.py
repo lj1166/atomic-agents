@@ -108,6 +108,25 @@ class FIASignalsToolConfig(BaseToolConfig):
 ##############
 # TOOL LOGIC #
 ##############
+def _response_json(response: requests.Response) -> dict:
+    """Decode an API response and provide an actionable error for non-JSON replies."""
+    try:
+        data = response.json()
+    except ValueError as exc:
+        content_type = response.headers.get("content-type", "unknown")
+        raise ValueError(
+            "Fía Signals API returned an invalid JSON response "
+            f"(status={response.status_code}, content_type={content_type})"
+        ) from exc
+
+    if not isinstance(data, dict):
+        raise ValueError(
+            "Fía Signals API returned a JSON value with an unsupported shape "
+            f"(status={response.status_code}, type={type(data).__name__})"
+        )
+    return data
+
+
 class FIASignalsTool(BaseTool[FIASignalsToolInputSchema, FIASignalsToolOutputSchema]):
     """
     Tool for accessing Fía Signals crypto market intelligence.
@@ -137,28 +156,28 @@ class FIASignalsTool(BaseTool[FIASignalsToolInputSchema, FIASignalsToolOutputSch
         if tool == "market_regime":
             r = requests.get(f"{BASE_URL}/v1/intelligence/regime/free", timeout=10)
             r.raise_for_status()
-            return {"tool": "market_regime", "data": r.json()}
+            return {"tool": "market_regime", "data": _response_json(r)}
 
         elif tool == "crypto_signals":
             symbol = params.symbol or "BTC"
             r = requests.get(f"{BASE_URL}/v1/dd/quick/{symbol}", timeout=10)
             r.raise_for_status()
-            return {"tool": "crypto_signals", "data": r.json()}
+            return {"tool": "crypto_signals", "data": _response_json(r)}
 
         elif tool == "defi_yields":
             r = requests.get(f"{BASE_URL}/v1/yield/rates", timeout=10)
             r.raise_for_status()
-            return {"tool": "defi_yields", "data": r.json()}
+            return {"tool": "defi_yields", "data": _response_json(r)}
 
         elif tool == "gas_prices":
             r = requests.get(f"{BASE_URL}/v1/gas/prices", timeout=10)
             r.raise_for_status()
-            return {"tool": "gas_prices", "data": r.json()}
+            return {"tool": "gas_prices", "data": _response_json(r)}
 
         elif tool == "solana_trending":
             r = requests.get(f"{BASE_URL}/v1/solana/trending", timeout=10)
             r.raise_for_status()
-            return {"tool": "solana_trending", "data": r.json()}
+            return {"tool": "solana_trending", "data": _response_json(r)}
 
         elif tool == "wallet_risk":
             if not params.address:
